@@ -1,4 +1,4 @@
-# Merges Dependabot pull requests after dependabot check succeeds.
+# Merges Dependabot pull requests after ci succeeds.
 #
 # workflow_run, not pull_request_target: public repositories block the latter by
 # default since 2026-12-02, while workflow_run still gets a write GITHUB_TOKEN.
@@ -7,7 +7,7 @@ name: "Dependabot Automerge - Action"
 
 on:
   workflow_run:
-    workflows: ["dependabot check"]
+    workflows: ["ci"]
     types: [completed]
   workflow_dispatch:
 

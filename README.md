@@ -59,7 +59,7 @@ Bare `make` runs the default target, `run`, which builds the program and starts 
 - `internal/`: internal packages, including `internal/version.go` for build variables
 - `docs/guides/`: development workflow guide
 - `docs/guidelines/`: shared guidelines index, `go/` pack with the `optimization/` reference, and `rust/` pack
-- `.github/workflows/`: GitHub Actions workflows, including Dependabot checks and release automation
+- `.github/workflows/`: GitHub Actions workflows for CI, Dependabot automerge, release automation, flake updates, and stale issue cleanup
 - `shell.nix`: development shell and `init-template` helper
 - `Makefile`: build, test, lint, and proto targets
 - `.goreleaser.yaml`: release build and packaging configuration
@@ -75,6 +75,6 @@ Bare `make` runs the default target, `run`, which builds the program and starts 
 
 ## Workflows and release
 
-Dependabot pull requests are checked by `.github/workflows/dependabot-check.yml`, which runs `go test ./...` for PRs authored by `dependabot[bot]`. When that check succeeds, `.github/workflows/automerge-dependabot.yml` merges the matching Dependabot PR. Ordinary pull requests do not run CI in this template; add a workflow for your own PR checks.
+Pull requests and pushes to `main` run `.github/workflows/ci.yml`, which executes `make check` inside `nix-shell`. `.github/workflows/automerge-dependabot.yml` listens for a successful `ci` run on a Dependabot pull request and merges it. You can also run the automerge workflow manually to merge open Dependabot PRs.
 
 Push a semantic version tag such as `v1.2.3` to trigger `.github/workflows/releaser.yaml`. The workflow runs goreleaser to build binaries, archives, checksums, and deb, rpm, and archlinux packages, then publishes a GitHub release. A manual `workflow_dispatch` run produces a snapshot build instead.
