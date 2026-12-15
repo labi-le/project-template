@@ -1,7 +1,8 @@
 # unique, weak.Pointer, AddCleanup: New Efficiency Tools
 
 > Sources: Go Blog — "New unique package" (2024),
-> "From unique to cleanups and weak: new low-level tools for efficiency" (2025)
+> "From unique to cleanups and weak: new low-level tools for efficiency" (2025),
+> official Go 1.25-1.27 release notes
 
 ---
 
@@ -62,13 +63,17 @@ Effect: **less memory** for identical zone strings, **fast Addr comparison** (po
 
 ### Transparent string interning (future)
 
-In the future (Go roadmap) it may be possible to do transparent string interning. For now, a workaround:
+A transparent string interning facility may arrive in the future. For now, `unique.Handle.Value()` returns a strongly referenced string: while the handle is retained, the string stays alive. Deduplication only holds while a `Handle` exists, so keep the handle when continued canonical identity matters. A simple intern helper:
 
 ```go
-h := unique.Make(s)
-// h.Value() returns a string that may already be collected by GC
-// between GC cycles it still works fine
+func intern(s string) string {
+    return unique.Make(s).Value()
+}
 ```
+
+Calling `intern` returns an ordinary string, so later calls will not compare by identity; the dedup lasts only as long as a `Handle` for the value is alive.
+
+Go 1.25 made `unique` internals more eager, more efficient at reclaiming entries, and parallel. Nested values containing `Handle` fields (such as the `netip.Addr` example) are now collected promptly, in a single GC cycle.
 
 ## weak.Pointer — Weak References (Go 1.24+)
 
@@ -99,9 +104,12 @@ ptr := p.Value()       // *T if alive; nil if collected by GC
 
 ### Caveats
 
-- **Do not use as a map key if the value contains a strong reference to the key** — this is resurrection
+- **Do not store a strong reference to the key in the map value** — the map value keeps the object alive, so it is never collected (a leak)
 - Weak pointers are **non-deterministic** — GC may never run
-- Check `p.Value() == nil` — it can be nil
+- `Value()` may become nil as soon as the object is unreachable; use `runtime.KeepAlive` if the object must stay alive across a call
+- `weak.Make(nil)` returns a zero `weak.Pointer[T]`, and `Value()` on it or on the zero value always returns nil
+- If a finalizer is queued for the object, `Value()` returns nil
+- For tiny pointer-free objects (around 16 bytes), `Value()` may never return nil if they stay batched with a live object
 
 ## runtime.AddCleanup (Go 1.24+)
 
@@ -116,7 +124,12 @@ import "runtime"
 
 // When obj becomes unreachable, cleanup(arg) will be called
 runtime.AddCleanup(obj, cleanup, arg)
+
+// Signature:
+// func AddCleanup[T, S any](ptr *T, cleanup func(S), arg S) Cleanup
 ```
+
+`AddCleanup` returns a `Cleanup` value whose `Stop()` method cancels the cleanup if it has not run yet.
 
 ### Differences from Finalizer
 
@@ -143,13 +156,19 @@ func NewFile() *File {
 
 ### Caveats
 
-- The cleanup object must not be reachable from the cleanup function or its arg — otherwise cleanup will never execute
+- The object and `ptr` must not be reachable from the cleanup function or its arg, otherwise cleanup will never execute
+- `AddCleanup` panics if `arg` is `ptr` or points inside `ptr`'s allocation, or if `ptr` is arena-allocated (when the arena experiment is enabled)
+- Multiple cleanups for the same object run in unspecified order
+- Go 1.25 runs cleanups concurrently; spawn a goroutine for long-running work
+- Cleanup can run as soon as `ptr` is unreachable; use `runtime.KeepAlive` when the object must stay alive past a point
+- Cleanups are not guaranteed to run at program exit, for zero-size objects, package-init objects, linker-internal objects, or tiny pointer-free objects
 - Non-deterministic: GC may never run
+- `GODEBUG=checkfinalizers=1` prints diagnostics about cleanup/finalizer behavior
 
 ## Summary Recommendations
 
 1. **`unique.Make()`** for string/value deduplication on the hot path
 2. **`weak.Pointer`** for building memory-efficient caches and canonicalization maps
 3. **`runtime.AddCleanup`** instead of `*.SetFinalizer` for safe resource cleanup
-4. **Do not hold strong references** in weak.Pointer map values — this is resurrection
+4. **Do not hold strong references** in weak.Pointer map values — that prevents collection and leaks the object
 5. Remember about **non-determinism** — all three tools depend on GC

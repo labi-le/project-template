@@ -76,7 +76,7 @@ small := append([]byte(nil), big[99999000:]...) // copy
 
 ## Memory leaks in slice functions (Go 1.22+)
 
-**Problem:** `slices.Delete` left "stale pointers" in the unreachable portion of the array:
+**Problem:** before Go 1.22, `slices.Delete` left "stale pointers" in the unreachable portion of the array:
 
 ```go
 type T struct { p *int }
@@ -86,7 +86,7 @@ s = slices.Delete(s, 1, 2)
 // but a reference to p2 remained in memory — GC couldn't collect it!
 ```
 
-**Fix (Go 1.22+):** The `slices.Compact`, `CompactFunc`, `Delete`, `DeleteFunc`, and `Replace` functions now zero out the "tail" using the `clear()` builtin.
+**Fix (Go 1.22+):** The `slices.Compact`, `CompactFunc`, `Delete`, `DeleteFunc`, and `Replace` functions zero out the "tail" using the `clear()` builtin, so stale references in the backing array do not keep objects alive.
 
 ```go
 // After Go 1.22 — safe:
@@ -100,9 +100,11 @@ s = slices.Delete(s, 1, 2)
 // CORRECT:
 s = slices.Delete(s, 1, 2)
 
-// INCORRECT: s remains the old slice, GC won't run
+// INCORRECT: s keeps its old length, so the deletion doesn't apply to s
 slices.Delete(s, 1, 2) // return value ignored!
 ```
+
+Even when the return value is ignored, Go 1.22+ still clears the stale tail references in the backing array.
 
 ## Practical slice tips
 
@@ -114,6 +116,6 @@ slices.Delete(s, 1, 2) // return value ignored!
 6. **Prefer `make` over literals** when the size is known
 7. **`slices.Delete` and friends don't copy data** — they only change len/masks. But since Go 1.22+ they zero out the tail
 
-## Hash function for comparable (future)
+## Hash functions for comparable values
 
-Go plans to add a [public hash function for comparable values](https://github.com/golang/go/issues/54670). This will let you build efficient custom hash tables and memory-efficient caches — keep an eye on it.
+Go 1.24 added `maphash.Comparable[T]` and `maphash.WriteComparable[T]` for hashing comparable values. Go 1.27 adds `hash/maphash.Hasher[T]` and `hash/maphash.ComparableHasher[T]`, including a custom `Hasher` for non-comparable types, useful for custom hash tables, memory-efficient caches, and Bloom filters.

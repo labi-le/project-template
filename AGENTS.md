@@ -1,5 +1,7 @@
 # Agent instructions
 
+Repository overview, setup, and Make targets are in [README.md](README.md).
+
 ## Running commands
 
 Run every project command through `nix-shell --run "..."`. The toolchain (Go,
@@ -12,11 +14,16 @@ ready to hand off.
 ```bash
 nix-shell --run "go build ./..."
 nix-shell --run "make test"
+nix-shell --run "go test ./path/to/pkg"
 nix-shell --run "make race"
 nix-shell --run "make fmt-check"
 nix-shell --run "make lint"
 nix-shell --run "make check"
 ```
+
+While iterating, run the smallest useful check: targeted `go test` on the
+packages you touched plus the relevant make target. Run the full `make check`
+once before finishing.
 
 Do not run bare `make`. The default Make target is `run`, so bare `make`
 builds the program and starts it in the foreground. Use an explicit target
@@ -53,6 +60,13 @@ command-line flag, published output shape), or to a document agents act on
   finished.
 - A guide is a surface to fix, not a source to cite. Code is the ground truth.
   Update the guide your change falsified in the same change.
+- Behavior changes need targeted tests. When the change affects the built
+  artifact, run that artifact (binary, command, or entrypoint) and confirm the
+  new behavior end to end. Tests assert behavior; never weaken, skip, or delete
+  a test just to get the change green.
+- When parallel agents share the worktree, defer full builds (`make build`,
+  `make check`) until your change is ready. Incremental compiles and targeted
+  tests are enough mid-flight and avoid racing on the build directory.
 
 Read [docs/guides/workflow.md](docs/guides/workflow.md) before your first edit.
 It explains why each rule exists and the failure modes it prevents.
@@ -68,6 +82,11 @@ It explains why each rule exists and the failure modes it prevents.
   characters, no body, no trailers.
 - Code, comments, docs, and commit messages are in English.
 
+Project-specific policy belongs in Project invariants below. Shared guides are
+language-general and describe defaults; do not put repository names, paths, or
+limits there. `init-template` runs only once on a fresh template checkout, so
+do not rerun it after personalizing the repository.
+
 ## Guides, read on demand
 
 `AGENTS.md` carries only what applies to every task. Each guide states its
@@ -77,13 +96,21 @@ trigger at the top. Load a guide when its trigger fires.
 |---|---|
 | [docs/guides/workflow.md](docs/guides/workflow.md) | before your first edit to production code, a contract, or a document agents act on |
 | [docs/guidelines/README.md](docs/guidelines/README.md) | before adding or changing engineering guidelines, or choosing which language pack applies |
-| [docs/guidelines/go/README.md](docs/guidelines/go/README.md) | writing, reviewing, or optimizing Go code |
+| [docs/guidelines/go/README.md](docs/guidelines/go/README.md) | writing, reviewing, or optimizing Go code; load `docs/guidelines/go/optimization/` for hot paths, benchmarks, GC, or allocation work |
 | [docs/guidelines/rust/README.md](docs/guidelines/rust/README.md) | writing, reviewing, or optimizing Rust code |
+
+Use [docs/guidelines/README.md](docs/guidelines/README.md) to select the
+language pack for the code you are changing and to decide whether a rule
+belongs in the shared guides or a pack.
 
 ## Project invariants
 
-This template has no project-specific invariants yet. Add them here as a short
-bulleted list of rules that hold everywhere, including in code nobody is
-currently touching. An invariant that does not fit a language pack belongs in
-this section, not in the shared guides. Keep it project-specific: names, paths,
-limits, protocols, and policy that only this project owns.
+This template has no project-specific invariants yet. Replace this placeholder
+with a short bulleted list of rules that hold everywhere, including in code
+nobody is currently touching. Each invariant should be concrete enough to
+check. Typical shapes are fixed limits and constants (buffer sizes, timeouts,
+retry counts), ordering and state rules (initialization order, lock ordering,
+ownership), and external protocols or formats (wire layout, file paths,
+command-line contracts). An invariant that does not fit a language pack belongs
+in this section, not in the shared guides. Keep it project-specific: names,
+paths, limits, protocols, and policy that only this project owns.

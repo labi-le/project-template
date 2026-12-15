@@ -24,11 +24,11 @@ a.b = &s._b; a.c = &s._c; a.d = &s._d; a.d.c = &s._d_c
 
 ## 2. Closure Capture Optimization
 
-A closure capturing N variables → N+1 allocations.
-Grouping into a struct → 2 allocations (closure + struct) regardless of field count:
+A closure capturing N variables often produces N+1 allocations when it escapes. This is an implementation observation, not a language guarantee, so measure your case.
+Grouping captured variables into a struct can reduce that to 2 allocations (closure + struct) regardless of field count:
 
 ```go
-// 3 allocations → 2 allocations
+// Often 3 allocations → 2 allocations when the closure escapes
 go func() { doSomething(a, b) }()
 
 // 2 allocations (closure + x)
@@ -66,25 +66,25 @@ Design functions so the caller can reuse buffers:
 
 | Instead of | Better | Savings |
 |------------|--------|---------|
-| `int` | `int8`/`int16` | up to 24 bytes per field |
+| `int` | `int8`/`int16` | at most 7 bytes per field on 64-bit (3 on 32-bit) |
 | `string` (1 char) | `byte`/`rune` | string header (16 bytes) |
-| `string` (≤16 bytes/UUID) | `[16]byte` | no string header |
+| `string` (≤16 bytes/UUID) | `[16]byte` | still 16 bytes inline; avoids a separate string header and backing allocation, and avoids pointer scanning in stored values; conversion copies. Go 1.27 adds a stdlib `uuid` package for UUIDs |
 
 ## 7. Interface Boxing
 
-Assigning a concrete value to an interface causes boxing — a heap allocation. Since Go 1.4 this behavior is mandatory.
+Assigning a concrete value to an interface boxes it. Whether that allocation lands on the heap depends on escape analysis: a non-escaping box can stay on the stack. The interface representation changed in Go 1.4, but heap allocation is not unconditional.
 
 **Techniques to avoid boxing**:
 - Pass pointers into interfaces for large structs (avoids copying)
 - Use generics instead of `interface{}` where the type is known
 - Avoid interfaces on hot paths
-- Search via pprof for `runtime.convT2E` in allocation profiles
+- Search via pprof for `runtime.convT*` allocation frames (`convT2E`, `convT2I`, `convT64`, `convTstring`, `convTslice`), not only `convT2E`
 
-**Benchmark**: boxing a `[4096]byte` is ~19 % slower than boxing a pointer (slice of 1000 elements).
+**Benchmark**: boxing a `[4096]byte` is ~19 % slower than boxing a pointer (slice of 1000 elements). Illustrative point-in-time result.
 
 ## 8. Object Pool — `sync.Pool`
 
-Pooling `bytes.Buffer` is a telling example:
+Pooling `bytes.Buffer` is a telling example (illustrative numbers, not universal; measure your workload):
 
 | Approach | B/op | allocs/op | ns/op |
 |----------|------|-----------|-------|
@@ -93,3 +93,11 @@ Pooling `bytes.Buffer` is a telling example:
 
 **Use sync.Pool for**: short-lived reusable objects with measurable allocation pressure.
 **Avoid sync.Pool for**: long-lived objects, low reuse frequency, when predictability matters more than speed.
+
+Caveats: the Go 1.13+ victim cache can keep large buffers alive one GC cycle longer; call `Reset()` and cap retained capacity. Go 1.26/1.27 allocator changes shift absolute benchmark numbers.
+
+## Version-sensitive notes
+
+- **Go 1.25/1.26:** the compiler stack-allocates slice backing stores in more cases (expanded in 1.26; opt-out `-gcflags=all=-d=variablemakehash=n`).
+- **Go 1.27:** size-specialized malloc makes allocations under 80 bytes up to about 30% cheaper; allocation count is unchanged.
+- Benchmark tables in this document are point-in-time and should be re-measured on your Go version.

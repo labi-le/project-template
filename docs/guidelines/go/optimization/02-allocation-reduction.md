@@ -84,17 +84,19 @@ for i := 0; i < 1000; i++ {
 ### 4. Use Arrays Instead of Slices for Small Sizes
 
 ```go
-// BAD — slice is always on the heap
+// BAD — make slice; backing store may still escape depending on flow
 func fn() {
     buf := make([]byte, 64)
 }
 
-// BETTER — array on the stack
+// BETTER — array on the stack, predictable inline storage
 func fn() {
     var buf [64]byte
     // pass buf[:] if you need a slice
 }
 ```
+
+A slice's backing store is not always on the heap: a non-escaping `make` slice can be stack-allocated, and Go 1.25/1.26 stack-allocate backing stores in more cases. `var buf [64]byte` still gives predictable inline storage.
 
 ### 5. Inlining Helps Allocations
 
@@ -111,12 +113,14 @@ PGO (Profile-Guided Optimization) makes inlining more aggressive for hot functio
 ### 6. Strings: Convert with Caution
 
 ```go
-// string → []byte — ALWAYS an allocation (copy)
+// string → []byte copies; often allocates, but the compiler can avoid the heap allocation in non-escaping cases
 b := []byte(str)
 
 // For read-only, use unsafe (but carefully!)
 b := unsafe.Slice(unsafe.StringData(s), len(s))
 ```
+
+The unsafe zero-copy view is read-only and must never be mutated: the string's bytes may not be writable.
 
 ### 7. Slicing Doesn't Copy Data, But Holds a Reference
 
@@ -135,8 +139,14 @@ small := append([]byte(nil), big[99999000:]...)
 // fmt.Sprintf often causes escape
 id := fmt.Sprintf("user-%d", uid)
 
-// for simple cases, strconv is faster and allocation-free
+// strconv avoids fmt parsing/reflection overhead, but the concatenation still allocates
 id := "user-" + strconv.Itoa(uid)
+
+// if allocation matters, append into a stack buffer and benchmark
+var buf [32]byte
+idBytes := append(buf[:0], "user-"...)
+idBytes = strconv.AppendInt(idBytes, int64(uid), 10)
+id := string(idBytes) // may allocate when the string escapes; benchmark
 ```
 
 ### 9. Use `sync.Pool` for Hot Temporary Objects
@@ -187,11 +197,11 @@ import _ "net/http/pprof"
 
 ## Inline-Aware Optimization
 
-Go 1.26 introduces a source-level inliner via `//go:fix inline`. This lets you automatically migrate APIs and optimize hot paths.
+Go 1.26 adds `//go:fix inline`, a source-level `go fix` analyzer for API migration and refactoring. It is not a hot-path compiler optimization or a PGO replacement.
 
-**Before PGO:** the compiler only inlines small functions (judging by AST size).
+**Without PGO:** static inlining uses cost heuristics and budgets, not simply AST size.
 
-**With PGO:** hot functions (from the profile) can be inlined, even if they are large. This enables escape analysis, which can move allocations from the stack to... **the stack** (remove them from the heap).
+**With PGO:** hot functions (from the profile) can be inlined, even if they are large. This lets escape analysis move allocations from the heap to the stack.
 
 ## Summary: Allocation Reduction Checklist
 

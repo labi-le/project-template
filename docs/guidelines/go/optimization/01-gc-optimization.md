@@ -37,9 +37,9 @@ debug.SetMemoryLimit(1 << 30) // 1 GB
 ```
 
 **Important rules:**
-- The limit accounts for the entire Go process memory (G), **not just the heap**
-- When exceeded, the runtime more aggressively returns memory to the OS
-- GC thrashing (when GC uses >50% CPU) — the runtime chooses to exceed the limit instead of thrashing
+- The limit covers Go-runtime-managed memory (heap, stacks, globals, runtime metadata), **not C/cgo memory or other OS mappings**
+- It is a **soft limit**: as usage approaches the limit, the GC runs more often
+- If GC would consume more than ~50% CPU, the runtime lets usage exceed the limit instead of thrashing
 - The `GOMEMLIMIT` env var does the same thing
 
 **Example: container with 512 MB:**
@@ -47,9 +47,9 @@ debug.SetMemoryLimit(1 << 30) // 1 GB
 GOMEMLIMIT=400MiB GOGC=200 ./app  # 400 MB limit, 200% GOGC — fewer GC cycles
 ```
 
-## Green Tea GC (experimental, Go 1.25+)
+## Green Tea GC (default since Go 1.26)
 
-A new GC in Go 1.25, available with the build flag `GOEXPERIMENT=greenteagc`. It will become the default GC in Go 1.26.
+A new GC, experimental in Go 1.25 via `GOEXPERIMENT=greenteagc` and the default GC since Go 1.26. The opt-out `GOEXPERIMENT=nogreenteagc` still exists in Go 1.27.
 
 ### Key Idea
 
@@ -61,21 +61,25 @@ Instead of working with a list of individual objects, the **work list stores pag
 
 1. **Better cache locality** — objects are scanned sequentially within a page, not jumping across the entire heap
 2. **Less contention** — the work list is shorter, fewer CPU stalls
-3. **Vector hardware support** (AVX-512) — processing bit metadata of a whole page via SIMD
+3. **Vector hardware support** (AVX-512, on Ice Lake / Zen 4+ amd64): added in Go 1.26; the Go 1.25 experiment did not include vector acceleration
 
 ### Results
 
 - GC CPU: reduction of **10–40%** for different workloads
-- +10% more from vector instructions
+- About 10% more from vector scanning on newer amd64
 - Scanning even **2% of a page** in a single pass is already faster than a regular graph flood
 
 ### How to Try It
 
 ```bash
+# Go 1.25: opt in
 GOEXPERIMENT=greenteagc go build -o myapp
+
+# Go 1.26+: already default; use this to disable
+GOEXPERIMENT=nogreenteagc go build -o myapp
 ```
 
-## GC Improvement History (2014→2025)
+## GC Improvement History (2014→2026)
 
 | Version | What Changed |
 |---------|--------------|
@@ -89,19 +93,19 @@ GOEXPERIMENT=greenteagc go build -o myapp
 | Go 1.14 | Defer ~= normal function call speed |
 | Go 1.14-15 | Allocator slow path scales better with CPU cores: throughput +10%, tail latency -30% |
 | Go 1.17 | Scheduler: 30% less CPU on spinning |
-| Go 1.17-18 | Register-based calling convention: CPU efficiency +15% |
+| Go 1.17-18 | Register-based calling convention (amd64, then arm64/ppc64): up to +15% CPU efficiency |
 | Go 1.18 | GC accounting redesign: tail latency up to -66% |
-| Go 1.19 | GC self-limits CPU when idle: -75% CPU on GC |
-| Go 1.19 | Memory limit added |
+| Go 1.19 | Schedules fewer GC workers on idle OS threads; memory limit added |
 | Go 1.24 | Swiss Table maps (faster GC indirectly) |
 | Go 1.25 | Green Tea GC (experimental) |
 | Go 1.26 | Green Tea GC (default) |
+| Go 1.27 | Size-specialized small allocations (<80 B up to ~30% cheaper, ~1% overall; allocator work, not GC; opt out with `GOEXPERIMENT=nosizespecializedmalloc`) |
 
 ## Practical Tips
 
 1. **Increase GOGC in containers** — if you have memory to spare, reduce CPU on GC
 2. **Use `GOMEMLIMIT`** — it protects against OOM during load spikes
-3. **Green Tea on Go 1.25+** — `GOEXPERIMENT=greenteagc` gives up to 40% less CPU on GC
+3. **Green Tea since Go 1.26**: default, 10–40% lower GC overhead, with about 10% more from vector scanning on newer amd64. Only Go 1.25 needs to opt in with `GOEXPERIMENT=greenteagc`.
 4. **Don't overdo intermediate allocations** — the GC still collects them, but CPU is wasted
 5. **Go GC is not generational** — in Go, young objects typically live on the stack, so generations don't make sense
 6. **Go favors low latency over throughput** — at the cost of slightly more CPU

@@ -31,6 +31,7 @@ curl -o cpu.pprof "http://localhost:8080/debug/pprof/profile?seconds=30"
 
 ```bash
 go tool pprof -http=:8081 cpu.pprof
+# Go 1.26+ defaults to the flame graph view; View -> Graph or /ui/graph gives the old graph
 # or interactively:
 go tool pprof cpu.pprof
 (pprof) top10      # top by flat samples
@@ -93,10 +94,12 @@ func BenchmarkMyFunc(b *testing.B) {
 
 | Aspect | b.N style | b.Loop style |
 |--------|-----------|--------------|
-| Dead code elimination | Can eliminate code (if result is unused) | **Cannot** — compiler does not inline into loop body |
+| Dead code elimination | Can eliminate code (if result is unused) | **Cannot**: `B.Loop` keeps call args, results, and assigned variables alive via `KeepAlive` |
 | Setup/cleanup timing | Must manually `ResetTimer()` `/` `StopTimer()` | **Automatically** excludes setup/cleanup from timing |
 | Ramp-up | Multiple function invocations with different N | **Single invocation** — internal ramp-up |
 | Execution speed | Slower (many runs) | **Faster** |
+
+Since Go 1.26 the loop body is inlined normally. On Go 1.24-1.25 the lack of inlining could cause unexpected allocations and slower benchmarks. On Go 1.26+, all `b.N` benchmarks can be converted.
 
 ### When you need manual timer control
 
@@ -143,6 +146,7 @@ func main() {
 Analysis:
 ```bash
 go tool trace trace.out
+# Go 1.27: -http=:port binds localhost only unless an explicit host is given
 ```
 
 What it shows: GC, goroutine scheduling, network/syscall latency, mutex contention.

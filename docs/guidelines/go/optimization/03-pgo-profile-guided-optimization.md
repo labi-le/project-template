@@ -23,7 +23,7 @@ go build -o app
 go build -pgo=default.pgo -o app
 ```
 
-Starting with Go 1.24, `-pgo=auto` is the default (looks for `default.pgo`).
+`-pgo=auto` has been the default since Go 1.21 (it looks for `default.pgo`); before Go 1.21, PGO was off by default.
 
 ### In practice: CI/CD
 
@@ -62,12 +62,10 @@ if f, ok := r.(*os.File); ok {
 }
 ```
 
-### 3. What's coming next
+### 3. Other shipped PGO optimizations
 
-Go plans to extend PGO to:
-- Register allocation
-- Code layout / basic block placement
-- Loop unrolling
+- **Inlining and devirtualization** were added in Go 1.21-1.22
+- **Hot-block alignment** was added in Go 1.23 for 386/amd64; disable it with `-gcflags=<packages>=-d=alignhot=0`
 
 ## Results
 
@@ -75,7 +73,7 @@ Go plans to extend PGO to:
 |---------|---------------------------|
 | Go 1.20 (preview) | 2–4% |
 | Go 1.21 (GA) | 2–7% |
-| Go 1.24+ | 5–10%+ (with better maps + PGO) |
+| Go 1.22+ | 2–14% across representative programs (devirtualization improvements) |
 
 ### Example from the blog (Markdown server)
 

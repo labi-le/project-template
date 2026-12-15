@@ -17,14 +17,16 @@ Benchmark: copying 64 KB vs. creating a slice:
 | `BenchmarkCopy` | 4,246 ns/op | 65,536 B/op | 1 alloc/op |
 | `BenchmarkSlice` | 0.592 ns/op | 0 B/op | 0 alloc/op |
 
-**io.CopyBuffer** — reusing a buffer to eliminate intermediate copies:
+**io.CopyBuffer** — reusing a buffer to avoid per-call buffer allocation (not to eliminate intermediate copies):
 
 ```go
 buf := make([]byte, 4096)
 io.CopyBuffer(dst, src, buf)
 ```
 
-**True zero-copy via mmap** (`unix.Mmap`):
+`io.Copy` already uses `WriterTo`/`ReaderFrom` fast paths; pass an explicit buffer when you need a specific size or a pooled buffer.
+
+**True zero-copy via mmap** (`unix.Mmap` from `golang.org/x/sys/unix`):
 
 Two effects: skipping system calls only (mmap + ReadAt) vs. true zero-copy with direct page access.
 
@@ -75,19 +77,17 @@ Solution — insert padding between frequently updated fields:
 ```go
 type SharedCounter struct {
     a  int64
-    _ [56]byte // padding to separate cache lines
+    _ [56]byte // separate a and b inside one element
     b  int64
+    _ [56]byte // total size 128 bytes (two cache lines)
 }
 ```
 
-Benchmark (2 goroutines, 1 million increments each):
+Padding inside a struct is often not enough. Adjacent slice or array elements also need a stride that is a multiple of the cache line (for example 128 bytes including trailing padding), and the base must be aligned. Go's small-object allocator does not guarantee 64-byte alignment, so use separate allocations or an oversized slice with manually aligned elements for per-goroutine counters.
 
-| Variant | Time | Effect |
-|---------|-------|--------|
-| Without padding | 996,234 ns/op | false sharing |
-| With padding | 958,180 ns/op | ~3.8% faster |
+The benchmark measurement here depends on the environment and is not a general guarantee of the padding benefit.
 
-**Tools**: `fieldalignment` (built-in linter), `structslop`.
+**Tools**: `fieldalignment` is not a default `go vet` analyzer; it lives in the external `golang.org/x/tools/go/analysis/passes/fieldalignment` package. `structslop` is another external tool.
 
 **Recommendations**: sort fields from largest alignment to smallest, group fields of the same size, add padding for fields frequently written from different goroutines, use linters.
 
