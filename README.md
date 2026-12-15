@@ -1,4 +1,4 @@
-# golang-project-template
+# project-template
 
 project description
 
@@ -16,7 +16,7 @@ make install
 ## Usage
 
 ```
-Usage of golang-project-template:
+Usage of project-template:
 ...
 ...
 ...

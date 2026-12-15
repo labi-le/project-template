@@ -41,7 +41,7 @@ release:
   make_latest: true
 nfpms:
   - id: default
-    homepage: 'https://github.com/labi-le/golang-project-template'
+    homepage: 'https://github.com/labi-le/project-template'
     maintainer: 'labi-le'
     description: "TODO: project description"
     license: MIT
