@@ -1,5 +1,5 @@
 .idea/
-project_code.txt
+.worktrees/
 
 # CMake
 cmake-build-*/
@@ -44,8 +44,3 @@ dist
 
 # Go workspace file
 go.work
-
-context.md
-.desloppify
-
-.omo/

@@ -19,7 +19,9 @@ LDFLAGS=-ldflags="-X '${FULL_PACKAGE}/internal.Version=${VERSION}' \
                   -s -w \
                   -extldflags '-static'"
 
-.phony: run
+.DEFAULT_GOAL := run
+
+.PHONY: run build clean test tests race fmt fmt-check lint check bench gen-proto install-proto
 
 run:
 	go run $(MAIN_PATH)
@@ -30,13 +32,29 @@ build: clean
 clean:
 	rm -rf $(FULL_PATH)
 
-tests:
+test:
 	go test ./...
+
+tests: test
+
+race:
+	go test -race ./...
+
+fmt:
+	gofmt -s -w .
+
+fmt-check:
+	@test -z "$$(gofmt -l .)" || { gofmt -l .; echo "gofmt check failed: run 'make fmt'"; exit 1; }
 
 lint:
 	golangci-lint run
 
-gen-proto:install-proto
+check: fmt-check test lint build
+
+bench:
+	go test -bench=. -benchmem ./...
+
+gen-proto: install-proto
 	protoc --proto_path=proto --go_out=. proto/*
 
 install-proto:

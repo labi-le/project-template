@@ -143,8 +143,22 @@ EOF
     fi
 
     if [[ -f README.md ]]; then
-      sed -i "s/project-name/$NAME/g" README.md
+      sed -i "s/project-template/$NAME/g" README.md
     fi
+
+    if [[ -f .golangci.yml ]]; then
+      sed -i "s|github.com/my/project|github.com/$OWNER/$NAME|g" .golangci.yml
+    fi
+
+    if [[ -f go.mod ]]; then
+      sed -i "s|^module github.com/my/project$|module github.com/$OWNER/$NAME|" go.mod
+    fi
+
+    while IFS= read -r -d $'\0' gofile; do
+      if grep -q 'github.com/my/project' "$gofile"; then
+        sed -i "s|github.com/my/project|github.com/$OWNER/$NAME|g" "$gofile"
+      fi
+    done < <(find . -type f -name '*.go' -not -path './.git/*' -print0)
 
     echo
     echo "Done. Review with: git diff"
@@ -153,6 +167,10 @@ in
 pkgs.mkShell {
   packages = with pkgs; [
     go
+    golangci-lint
+    gopls
+    gnumake
+    gcc
     goreleaser
     yq-go
     jq
