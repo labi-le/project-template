@@ -7,6 +7,7 @@ These rules are language-agnostic. Language packs add the mechanics:
 
 - [Go pack](go/README.md)
 - [Rust pack](rust/README.md)
+- [C++ pack](cpp/README.md)
 
 The review process itself is in
 [`docs/guides/workflow.md`](../guides/workflow.md).

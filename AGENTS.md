@@ -98,6 +98,7 @@ trigger at the top. Load a guide when its trigger fires.
 | [docs/guidelines/README.md](docs/guidelines/README.md) | before adding or changing engineering guidelines, or choosing which language pack applies |
 | [docs/guidelines/go/README.md](docs/guidelines/go/README.md) | writing, reviewing, or optimizing Go code; load `docs/guidelines/go/optimization/` for hot paths, benchmarks, GC, or allocation work |
 | [docs/guidelines/rust/README.md](docs/guidelines/rust/README.md) | writing, reviewing, or optimizing Rust code |
+| [docs/guidelines/cpp/README.md](docs/guidelines/cpp/README.md) | writing, reviewing, or optimizing C++ code, or changing the C++ lint, formatting, or sanitizer presets |
 
 Use [docs/guidelines/README.md](docs/guidelines/README.md) to select the
 language pack for the code you are changing and to decide whether a rule

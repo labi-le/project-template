@@ -6,6 +6,8 @@ project description
 
 Install Nix. The development shell defined in `shell.nix` provides the project toolchain (Go, `golangci-lint`, `gopls`, `gnumake`, `gcc`, `goreleaser`, `yq-go`, `jq`, `git`) and the `init-template` helper. Run every project command inside this shell so local tools match the versions the repository expects.
 
+C++ configuration is also provided (`.clang-tidy`, `.clang-format`, `CMakePresets.json`). It expects Clang, `clang-tools` (`clang-tidy`, `clang-format`, `run-clang-tidy`), CMake 3.25+, Ninja, and `cppcheck` on `PATH` when C++ code is added; see [docs/guidelines/cpp/README.md](docs/guidelines/cpp/README.md).
+
 ## Quick start
 
 Enter the development shell and run the initializer. It prompts for the project name, GitHub owner, build operating systems, maintainer, description, and license, and offers defaults from the checkout and git config.
@@ -58,12 +60,13 @@ Bare `make` runs the default target, `run`, which builds the program and starts 
 - `cmd/`: program entrypoint (`cmd/main.go`)
 - `internal/`: internal packages, including `internal/version.go` for build variables
 - `docs/guides/`: development workflow guide
-- `docs/guidelines/`: shared guidelines index, `go/` pack with the `optimization/` reference, and `rust/` pack
+- `docs/guidelines/`: shared guidelines index, `go/` pack with the `optimization/` reference, `rust/` pack, and `cpp/` pack
 - `.github/workflows/`: GitHub Actions workflows for CI, Dependabot automerge, release automation, flake updates, and stale issue cleanup
 - `shell.nix`: development shell and `init-template` helper
 - `Makefile`: build, test, lint, and proto targets
 - `.goreleaser.yaml`: release build and packaging configuration
 - `.golangci.yml`: linter configuration
+- `.clang-tidy`, `.clang-format`, `CMakePresets.json`: C++ lint, formatting, and build/sanitizer presets
 
 ## Documentation
 
@@ -72,6 +75,7 @@ Bare `make` runs the default target, `run`, which builds the program and starts 
 - [docs/guidelines/README.md](docs/guidelines/README.md): coding guidelines index
 - [docs/guidelines/go/README.md](docs/guidelines/go/README.md): Go guidelines
 - [docs/guidelines/rust/README.md](docs/guidelines/rust/README.md): Rust guidelines
+- [docs/guidelines/cpp/README.md](docs/guidelines/cpp/README.md): C++ guidelines
 
 ## Workflows and release
 

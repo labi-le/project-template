@@ -11,9 +11,9 @@ The guidelines use two layers:
 - `common.md` holds rules that apply in any language. Correctness, measurement,
   allocation discipline, error handling, state handling, concurrency, testing,
   and security defaults belong here.
-- Language packs in `go/` and `rust/` hold language-specific mechanics: APIs,
-  idioms, lint configuration, and failure modes tied to that language's type
-  system or runtime.
+- Language packs in `go/`, `rust/`, and `cpp/` hold language-specific
+  mechanics: APIs, idioms, lint configuration, and failure modes tied to that
+  language's type system or runtime.
 
 A rule belongs in `common.md` if it can be stated without naming a language
 API. A rule belongs in a language pack if following it requires knowing how
@@ -45,6 +45,7 @@ Each document states its trigger at the top under a `When to read:` heading.
 |---|---|
 | [Go](go/README.md) | writing, reviewing, or optimizing Go code |
 | [Rust](rust/README.md) | writing, reviewing, or optimizing Rust code |
+| [C++](cpp/README.md) | writing, reviewing, or optimizing C++ code |
 
 ## Adding a language pack
 
